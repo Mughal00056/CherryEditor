@@ -1,0 +1,6 @@
+{
+  "name": "Cherry Editor",
+  "description": "All-in-one mobile video editor with WebGL shaders, Alight Motion keyframes and easing curves, CapCut multi-track timeline, and FFmpeg.wasm HD export.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
