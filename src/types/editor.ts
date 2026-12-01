@@ -1,6 +1,6 @@
-export type AspectRatio = '9:16' | '16:9' | '1:1' | '4:5';
+export type AspectRatio = '9:16' | '16:9' | '1:1' | '4:5' | '21:9' | 'custom';
 export type ExportResolution = '720P' | '1080P' | '2K' | '4K';
-export type ExportFps = 24 | 30 | 60;
+export type ExportFps = number; // 1..120 (presets 24, 30, 60, 120)
 export type ExportFormat = 'MP4' | 'WEBM' | 'GIF';
 
 export type AppScreen =
@@ -83,7 +83,7 @@ export type TransitionType =
 
 export interface TransitionConfig {
   type: TransitionType;
-  duration: number; // seconds
+  duration: number;
 }
 
 export type FilterPreset =
@@ -99,48 +99,121 @@ export type FilterPreset =
 
 export interface FilterConfig {
   preset: FilterPreset;
-  brightness: number; // -50 to 50 (0 = default, UI shows 50% as neutral)
-  contrast: number; // -50 to 50
-  saturation: number; // -50 to 50
-  temperature: number; // -50 to 50
-  vignette: number; // 0 to 100
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  temperature: number;
+  vignette: number;
 }
 
 export interface MaskConfig {
   shape: MaskShape;
-  feather: number; // 0 to 100
+  feather: number;
   invert: boolean;
-  size: number; // 0.1 to 1.5
-  angle: number; // degrees
+  size: number;
+  angle: number;
 }
 
 export interface ChromaKeyConfig {
   enabled: boolean;
-  color: string; // hex color
-  tolerance: number; // 0 to 100
-  softness: number; // 0 to 100
+  color: string;
+  tolerance: number;
+  softness: number;
 }
+
+export interface LayerBorderShadow {
+  borderColor: string;
+  borderWidth: number;
+  shadowColor: string;
+  shadowBlur: number;
+}
+
+export type EffectSource =
+  | 'All'
+  | 'After Effects'
+  | 'Alight Motion'
+  | 'CapCut'
+  | 'Nodevideo';
+
+export type EffectCategory =
+  | 'My effects'
+  | 'Color'
+  | 'Magic Bullet Looks'
+  | 'Blur'
+  | 'Time'
+  | 'Distortion'
+  | 'Stylize'
+  | 'Cutout'
+  | 'Procedural'
+  | 'Repeat'
+  | 'Transform'
+  | '3D'
+  | 'Drawing'
+  | 'Text'
+  | 'Audio'
+  | 'Opacity'
+  | 'Transition'
+  | 'Other'
+  | 'CapCut'
+  | 'Custom'
+  | 'Expressao'
+  | 'Generate'
+  | 'Motion'
+  | 'Nodevideo';
 
 export type EffectType =
   | 'glow'
+  | 'deepGlow'
   | 'shake'
   | 'flash'
   | 'rgbSplit'
   | 'blur'
+  | 'directionalBlur'
+  | 'radialBlur'
   | 'neon'
   | 'dreamy'
   | 'distortion'
-  | 'vhs';
+  | 'waveWarp'
+  | 'swirl'
+  | 'pinchBulge'
+  | 'pixelate'
+  | 'vhs'
+  | 'crtScanlines'
+  | 'tiles'
+  | 'kaleidoscope'
+  | 'oscillate'
+  | 'pulseZoom'
+  | 'tilt3d'
+  | 'mojoLook'
+  | 'tealOrange'
+  | 'halftone'
+  | 'posterize'
+  | 'invertColor'
+  | 'hueShift'
+  | 'duotone'
+  | 'vignetteFx'
+  | 'lightLeak'
+  | 'filmGrain'
+  | 'starfield'
+  | 'edgeSketch'
+  | 'wiggleExpr'
+  | 'echoTrail'
+  | 'lumaFade'
+  | 'glitchSlice';
 
 export interface EffectLayer {
   id: string;
   name: string;
-  category: 'Trending' | 'Basic' | 'Glitch' | 'Blur';
+  category: EffectCategory | string;
+  source?: EffectSource;
   effectType: EffectType;
   startTime: number;
   duration: number;
   intensity: number; // 0 to 100
+  frequency?: number; // 0 to 100 (param 2)
+  angle?: number; // 0 to 360 (param 3)
   applyToAll: boolean;
+  visible?: boolean;
 }
 
 export type TextAnimationType =
@@ -173,6 +246,8 @@ export interface TextLayer {
   transform: TransformState;
   keyframes: Keyframe[];
   blendMode: BlendMode;
+  visible?: boolean;
+  locked?: boolean;
 }
 
 export type ShapeType = 'rect' | 'circle' | 'star' | 'heart' | 'triangle' | 'arrow';
@@ -180,10 +255,13 @@ export type ShapeType = 'rect' | 'circle' | 'star' | 'heart' | 'triangle' | 'arr
 export interface StickerLayer {
   id: string;
   kind: 'emoji' | 'shape' | 'image';
-  value: string; // emoji char, shape name, or image dataURL/path
+  value: string;
   shapeType?: ShapeType;
   color: string;
   strokeColor: string;
+  borderWidth?: number;
+  shadowColor?: string;
+  shadowBlur?: number;
   animated: boolean;
   animationStyle: 'pulse' | 'spin' | 'float' | 'bounce';
   startTime: number;
@@ -191,6 +269,26 @@ export interface StickerLayer {
   transform: TransformState;
   keyframes: Keyframe[];
   blendMode: BlendMode;
+  visible?: boolean;
+  locked?: boolean;
+}
+
+export interface DrawingStroke {
+  points: { x: number; y: number }[]; // normalized -1..1
+  color: string;
+  width: number;
+}
+
+export interface DrawingLayer {
+  id: string;
+  name: string;
+  strokes: DrawingStroke[];
+  startTime: number;
+  duration: number;
+  transform: TransformState;
+  keyframes: Keyframe[];
+  blendMode: BlendMode;
+  visible?: boolean;
 }
 
 export interface VideoClip {
@@ -207,7 +305,7 @@ export interface VideoClip {
   trimStart: number;
   speed: number;
   velocityCurve: VelocityCurveType;
-  volume: number; // 0 to 100
+  volume: number;
   fadeIn: number;
   fadeOut: number;
   muted: boolean;
@@ -219,7 +317,10 @@ export interface VideoClip {
   blendMode: BlendMode;
   mask: MaskConfig;
   chromaKey: ChromaKeyConfig;
-  motionBlur: number; // 0 to 100
+  motionBlur: number;
+  borderShadow?: LayerBorderShadow;
+  visible?: boolean;
+  locked?: boolean;
 }
 
 export interface AudioClip {
@@ -231,7 +332,7 @@ export interface AudioClip {
   duration: number;
   sourceDuration: number;
   trimStart: number;
-  volume: number; // 0 to 100
+  volume: number;
   fadeIn: number;
   fadeOut: number;
   muted: boolean;
@@ -256,12 +357,16 @@ export interface VideoProject {
   id: string;
   title: string;
   aspectRatio: AspectRatio;
+  customWidth?: number;
+  customHeight?: number;
+  backgroundColor?: string;
   resolution: ExportResolution;
   fps: ExportFps;
   clips: VideoClip[];
   audioClips: AudioClip[];
   textLayers: TextLayer[];
   stickerLayers: StickerLayer[];
+  drawingLayers?: DrawingLayer[];
   effectLayers: EffectLayer[];
   thumbnailUrl: string;
   updatedAt: number;
@@ -277,6 +382,8 @@ export interface AppSettings {
 
 export type ActiveSheet =
   | 'none'
+  | 'addLayer'
+  | 'effectsBrowser'
   | 'effects'
   | 'transitions'
   | 'text'
@@ -284,6 +391,9 @@ export type ActiveSheet =
   | 'filters'
   | 'audio'
   | 'keyframe'
+  | 'colorFill'
+  | 'borderShadow'
+  | 'draw'
   | 'speed'
   | 'mask'
   | 'chroma';
@@ -292,6 +402,7 @@ export type SelectionTarget =
   | { kind: 'clip'; id: string }
   | { kind: 'text'; id: string }
   | { kind: 'sticker'; id: string }
+  | { kind: 'drawing'; id: string }
   | { kind: 'effect'; id: string }
   | { kind: 'audio'; id: string }
   | null;

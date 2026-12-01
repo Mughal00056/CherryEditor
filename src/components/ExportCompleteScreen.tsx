@@ -56,8 +56,8 @@ export const ExportCompleteScreen: React.FC<ExportCompleteScreenProps> = ({
           <h1 className="font-display text-xl font-bold text-white">
             Export Complete!
           </h1>
-          <p className="text-xs text-slate-400">
-            Your video has been rendered ({sizeMB} MB · {result.format}).
+          <p className="text-xs text-slate-400 tabular-nums">
+            Saved ({sizeMB} MB · {result.format} · {(result.renderMs / 1000).toFixed(1)}s render)
           </p>
         </div>
 

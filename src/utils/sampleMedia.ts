@@ -33,8 +33,16 @@ export function uid(prefix = 'id'): string {
 export function getDimensionsForProject(
   aspectRatio: AspectRatio,
   resolution: '720P' | '1080P' | '2K' | '4K',
-  previewScale = 1
+  previewScale = 1,
+  customWidth?: number,
+  customHeight?: number
 ): { width: number; height: number } {
+  if (aspectRatio === 'custom' && customWidth && customHeight) {
+    const sw = Math.max(2, Math.round((customWidth * previewScale) / 2) * 2);
+    const sh = Math.max(2, Math.round((customHeight * previewScale) / 2) * 2);
+    return { width: sw, height: sh };
+  }
+
   const baseShort =
     resolution === '4K'
       ? 2160
@@ -53,6 +61,9 @@ export function getDimensionsForProject(
   } else if (aspectRatio === '16:9') {
     w = Math.round((baseShort * 16) / 9);
     h = baseShort;
+  } else if (aspectRatio === '21:9') {
+    w = Math.round((baseShort * 21) / 9);
+    h = baseShort;
   } else if (aspectRatio === '4:5') {
     w = baseShort;
     h = Math.round((baseShort * 5) / 4);
@@ -61,7 +72,6 @@ export function getDimensionsForProject(
     h = baseShort;
   }
 
-  // Ensure even dimensions for H.264 / yuv420p encoding
   const sw = Math.max(2, Math.round((w * previewScale) / 2) * 2);
   const sh = Math.max(2, Math.round((h * previewScale) / 2) * 2);
   return { width: sw, height: sh };
@@ -204,6 +214,14 @@ export function createClipFromAsset(
     mask: { shape: 'none', feather: 12, invert: false, size: 0.75, angle: 0 },
     chromaKey: { enabled: false, color: '#00ff00', tolerance: 32, softness: 12 },
     motionBlur: 0,
+    borderShadow: {
+      borderColor: '#FFFFFF',
+      borderWidth: 0,
+      shadowColor: '#000000',
+      shadowBlur: 0,
+    },
+    visible: true,
+    locked: false,
   };
 }
 
@@ -249,7 +267,7 @@ export const EDITOR_TEMPLATES: EditorTemplate[] = [
     durationLabel: '00:12',
     aspectRatio: '9:16',
     thumbnailUrl: GENERATED_IMAGES.cherryHero,
-    description: 'Keyframed zoom punch, Glow shader & 120BPM synth beat',
+    description: 'Keyframed zoom punch, Glow (AE) & 120BPM synth beat',
   },
   {
     id: 'tpl_neon_cyber',
@@ -267,7 +285,7 @@ export const EDITOR_TEMPLATES: EditorTemplate[] = [
     durationLabel: '00:12',
     aspectRatio: '16:9',
     thumbnailUrl: GENERATED_IMAGES.travelSunset,
-    description: 'Warm cinematic LUT, smooth Slide Left & Lo-Fi beat',
+    description: 'Magic Bullet warm LUT, smooth Slide Left & Lo-Fi beat',
   },
   {
     id: 'tpl_sakura_dream',
@@ -312,12 +330,11 @@ export async function buildTemplateProject(templateId: string): Promise<VideoPro
       id: uid('proj'),
       title: 'Golden Alpine Vlog',
       aspectRatio: '16:9',
+      backgroundColor: '#000000',
       resolution: '1080P',
-      fps: 30,
+      fps: 60,
       clips: [c1, c2],
-      audioClips: [
-        { ...createAudioClipFromAsset(lofiAudio, 0), duration: 10 },
-      ],
+      audioClips: [{ ...createAudioClipFromAsset(lofiAudio, 0), duration: 10 }],
       textLayers: [
         {
           id: uid('txt'),
@@ -339,19 +356,23 @@ export async function buildTemplateProject(templateId: string): Promise<VideoPro
           transform: { x: 0, y: 0.25, scale: 1, rotation: 0, opacity: 1 },
           keyframes: [],
           blendMode: 'normal',
+          visible: true,
         },
       ],
       stickerLayers: [],
+      drawingLayers: [],
       effectLayers: [
         {
           id: uid('fx'),
-          name: 'Dreamy',
+          name: 'Dreamy Halation',
           category: 'Blur',
+          source: 'Nodevideo',
           effectType: 'dreamy',
           startTime: 0,
           duration: 10,
           intensity: 40,
           applyToAll: true,
+          visible: true,
         },
       ],
       thumbnailUrl: GENERATED_IMAGES.travelSunset,
@@ -376,25 +397,24 @@ export async function buildTemplateProject(templateId: string): Promise<VideoPro
       id: uid('proj'),
       title: 'Neo-Tokyo Glitch Edit',
       aspectRatio: '9:16',
+      backgroundColor: '#000000',
       resolution: '1080P',
-      fps: 30,
+      fps: 60,
       clips: [c1, c2],
-      audioClips: [
-        { ...createAudioClipFromAsset(phonkAudio, 0), duration: 8 },
-      ],
+      audioClips: [{ ...createAudioClipFromAsset(phonkAudio, 0), duration: 8 }],
       textLayers: [
         {
           id: uid('txt'),
           text: 'NEO TOKYO',
           fontFamily: 'Oswald',
           fontSize: 52,
-          color: '#FF1744',
+          color: '#00E676',
           bold: true,
           italic: false,
           underline: false,
           align: 'center',
           animation: 'glitch',
-          outlineColor: '#00F5D4',
+          outlineColor: '#7C5CFF',
           outlineWidth: 3,
           shadowBlur: 18,
           bgColor: 'transparent',
@@ -403,19 +423,23 @@ export async function buildTemplateProject(templateId: string): Promise<VideoPro
           transform: { x: 0, y: -0.25, scale: 1, rotation: 0, opacity: 1 },
           keyframes: [],
           blendMode: 'normal',
+          visible: true,
         },
       ],
       stickerLayers: [],
+      drawingLayers: [],
       effectLayers: [
         {
           id: uid('fx'),
           name: 'RGB Split',
-          category: 'Glitch',
+          category: 'Stylize',
+          source: 'CapCut',
           effectType: 'rgbSplit',
           startTime: 0,
           duration: 8,
           intensity: 65,
           applyToAll: true,
+          visible: true,
         },
       ],
       thumbnailUrl: GENERATED_IMAGES.animeNeon,
@@ -423,7 +447,6 @@ export async function buildTemplateProject(templateId: string): Promise<VideoPro
     };
   }
 
-  // Default: Crimson Anime Velocity (matches screenshot hero!)
   const c1 = createClipFromAsset(SAMPLE_VISUAL_ASSETS[0], 0, 'main');
   c1.duration = 4.5;
   c1.filter = { ...DEFAULT_FILTER, preset: 'cinematic', contrast: 14, saturation: 12, vignette: 35 };
@@ -449,8 +472,9 @@ export async function buildTemplateProject(templateId: string): Promise<VideoPro
     id: uid('proj'),
     title: templateId === 'tpl_sakura_dream' ? 'Sakura Dream Motion' : 'My Edit Project',
     aspectRatio: '9:16',
+    backgroundColor: '#000000',
     resolution: '1080P',
-    fps: 30,
+    fps: 60,
     clips:
       templateId === 'tpl_sakura_dream'
         ? [createClipFromAsset(SAMPLE_VISUAL_ASSETS[2], 0, 'main'), c3]
@@ -482,34 +506,45 @@ export async function buildTemplateProject(templateId: string): Promise<VideoPro
         transform: { x: 0, y: 0.28, scale: 1, rotation: 0, opacity: 1 },
         keyframes: [],
         blendMode: 'normal',
+        visible: true,
       },
     ],
     stickerLayers: [
       {
         id: uid('stk'),
-        kind: 'emoji',
-        value: '👑',
-        color: '#F5B82E',
+        kind: 'shape',
+        value: 'circle',
+        shapeType: 'circle',
+        color: '#F5C938',
         strokeColor: '#FFFFFF',
-        animated: true,
+        borderWidth: 0,
+        shadowColor: '#000000',
+        shadowBlur: 0,
+        animated: false,
         animationStyle: 'float',
-        startTime: 0.6,
+        startTime: 0.5,
         duration: 4,
-        transform: { x: 0.25, y: -0.32, scale: 1.0, rotation: 12, opacity: 1 },
+        transform: { x: 0, y: -0.2, scale: 0.9, rotation: 0, opacity: 1 },
         keyframes: [],
         blendMode: 'normal',
+        visible: true,
       },
     ],
+    drawingLayers: [],
     effectLayers: [
       {
         id: uid('fx'),
-        name: 'Effect - Glow',
-        category: 'Trending',
+        name: 'Glow (AE)',
+        category: 'Stylize',
+        source: 'After Effects',
         effectType: 'glow',
         startTime: 0.8,
         duration: 5.5,
         intensity: 75,
+        frequency: 50,
+        angle: 0,
         applyToAll: false,
+        visible: true,
       },
     ],
     thumbnailUrl:
@@ -535,6 +570,9 @@ export function getProjectDuration(project: VideoProject): number {
   }
   for (const s of project.stickerLayers) {
     maxEnd = Math.max(maxEnd, s.startTime + s.duration);
+  }
+  for (const d of project.drawingLayers || []) {
+    maxEnd = Math.max(maxEnd, d.startTime + d.duration);
   }
   for (const e of project.effectLayers) {
     maxEnd = Math.max(maxEnd, e.startTime + e.duration);

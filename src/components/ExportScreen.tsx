@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Rocket, X } from 'lucide-react';
+import { ArrowLeft, Gauge, Rocket, X } from 'lucide-react';
 import {
   ExportFormat,
   ExportFps,
@@ -10,6 +10,7 @@ import {
   ExportProgress,
   ExportResult,
   exportProjectWithFFmpeg,
+  RenderSpeedMode,
 } from '../engine/ffmpegExporter';
 import { GENERATED_IMAGES, getProjectDuration } from '../utils/sampleMedia';
 
@@ -27,8 +28,9 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
   const [resolution, setResolution] = useState<ExportResolution>(
     project.resolution || '1080P'
   );
-  const [fps, setFps] = useState<ExportFps>(project.fps || 30);
+  const [fps, setFps] = useState<ExportFps>(project.fps || 60);
   const [format, setFormat] = useState<ExportFormat>('MP4');
+  const [speedMode, setSpeedMode] = useState<RenderSpeedMode>('turbo');
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
   const duration = getProjectDuration(project);
   const resFactor =
     resolution === '4K' ? 3.4 : resolution === '2K' ? 2.1 : resolution === '1080P' ? 1.2 : 0.65;
-  const fpsFactor = fps === 60 ? 1.55 : fps === 30 ? 1.0 : 0.85;
+  const fpsFactor = fps >= 60 ? 1.55 : fps === 30 ? 1.0 : 0.85;
   const fmtFactor = format === 'GIF' ? 0.8 : format === 'WEBM' ? 0.75 : 1.0;
   const estMB = Math.max(2, Math.round(duration * 1.15 * resFactor * fpsFactor * fmtFactor));
 
@@ -53,7 +55,8 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
         fps,
         format,
         (p) => setProgress(p),
-        cancelSignalRef.current
+        cancelSignalRef.current,
+        speedMode
       );
       setExporting(false);
       onExportDone(res);
@@ -67,7 +70,7 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-[#08080D] relative">
+    <div className="flex-1 flex flex-col overflow-hidden bg-[#131420] relative">
       <header className="px-3 pt-3 pb-2 flex items-center gap-2 border-b border-white/8 shrink-0">
         <button
           type="button"
@@ -83,7 +86,41 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
         </h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-5">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* Render Speed Engine Toggle */}
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+            <Gauge className="w-3.5 h-3.5 text-[#00E676]" />
+            <span>Render Engine</span>
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setSpeedMode('turbo')}
+              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                speedMode === 'turbo'
+                  ? 'bg-[#00E676]/15 border-[#00E676] text-white'
+                  : 'bg-[#1B1D2D] border-white/10 text-slate-300'
+              }`}
+            >
+              <p className="text-xs font-bold text-[#00E676]">Fast Render (GPU)</p>
+              <p className="text-[10px] text-slate-300 mt-0.5">Hardware WebGL + Audio</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSpeedMode('precision')}
+              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                speedMode === 'precision'
+                  ? 'bg-[#FF1744]/15 border-[#FF1744] text-white'
+                  : 'bg-[#1B1D2D] border-white/10 text-slate-300'
+              }`}
+            >
+              <p className="text-xs font-bold text-[#FF4066]">FFmpeg.wasm</p>
+              <p className="text-[10px] text-slate-300 mt-0.5">Frame-accurate H.264/GIF</p>
+            </button>
+          </div>
+        </div>
+
         {/* Resolution */}
         <div className="space-y-2">
           <label className="text-xs font-medium text-slate-300 block">
@@ -97,8 +134,8 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
                 onClick={() => setResolution(r)}
                 className={`py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                   resolution === r
-                    ? 'bg-[#FF1744] text-white shadow-md shadow-[#FF1744]/30'
-                    : 'bg-[#161622] text-slate-300 hover:text-white border border-white/8'
+                    ? 'bg-[#00E676] text-[#051B0E] font-bold'
+                    : 'bg-[#1C1E2E] text-slate-300 hover:text-white border border-white/8'
                 }`}
               >
                 {r}
@@ -112,16 +149,16 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
           <label className="text-xs font-medium text-slate-300 block">
             Frame Rate
           </label>
-          <div className="grid grid-cols-3 gap-2">
-            {([24, 30, 60] as ExportFps[]).map((f) => (
+          <div className="grid grid-cols-4 gap-2">
+            {([24, 30, 60, 120] as ExportFps[]).map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setFps(f)}
                 className={`py-2.5 rounded-xl text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
                   fps === f
-                    ? 'bg-[#FF1744] text-white shadow-md shadow-[#FF1744]/30'
-                    : 'bg-[#161622] text-slate-300 hover:text-white border border-white/8'
+                    ? 'bg-[#00E676] text-[#051B0E] font-bold'
+                    : 'bg-[#1C1E2E] text-slate-300 hover:text-white border border-white/8'
                 }`}
               >
                 {f}
@@ -136,10 +173,10 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
           <select
             value={format}
             onChange={(e) => setFormat(e.target.value as ExportFormat)}
-            className="bg-[#161622] border border-white/12 rounded-xl px-4 py-2 text-xs font-semibold text-white outline-none cursor-pointer"
+            className="bg-[#1C1E2E] border border-white/12 rounded-xl px-4 py-2 text-xs font-semibold text-white outline-none cursor-pointer"
           >
             <option value="MP4">MP4 (H.264)</option>
-            <option value="WEBM">WEBM (VP8)</option>
+            <option value="WEBM">WEBM (VP9)</option>
             <option value="GIF">GIF Animated</option>
           </select>
         </div>
@@ -166,35 +203,33 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
         )}
       </div>
 
-      {/* Bottom Export CTA */}
-      <div className="p-4 pt-2 border-t border-white/8 bg-[#08080D] shrink-0">
+      <div className="p-4 pt-2 border-t border-white/8 bg-[#131420] shrink-0">
         <button
           type="button"
           disabled={exporting}
           onClick={startExport}
-          className="w-full h-12 rounded-xl bg-gradient-to-r from-[#FF1744] to-[#E11D48] hover:brightness-110 active:scale-[0.99] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FF1744]/25 cursor-pointer"
+          className="w-full h-12 rounded-xl bg-[#00E676] hover:brightness-110 active:scale-[0.99] text-[#051B0E] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#00E676]/20 cursor-pointer"
         >
           <Rocket className="w-4 h-4" />
-          <span>Export Now</span>
+          <span>{speedMode === 'turbo' ? 'Fast Render Now' : 'Export with FFmpeg'}</span>
         </button>
       </div>
 
-      {/* FFmpeg.wasm Progress Overlay */}
       {exporting && (
         <div className="absolute inset-0 z-40 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6">
-          <div className="w-full max-w-xs rounded-3xl bg-[#13131C] border border-white/15 p-6 text-center space-y-4">
-            <div className="w-16 h-16 mx-auto rounded-full border-4 border-white/10 border-t-[#FF1744] animate-spin" />
+          <div className="w-full max-w-xs rounded-3xl bg-[#181A28] border border-white/15 p-6 text-center space-y-4">
+            <div className="w-16 h-16 mx-auto rounded-full border-4 border-white/10 border-t-[#00E676] animate-spin" />
             <div className="space-y-1">
               <h2 className="font-display text-lg font-bold text-white tabular-nums">
                 {progress?.percent ?? 0}%
               </h2>
               <p className="text-xs text-slate-300">
-                {progress?.message || 'Initializing FFmpeg.wasm...'}
+                {progress?.message || 'Initializing Fast Render...'}
               </p>
             </div>
             <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#FF1744] to-[#FF5277] transition-all duration-150"
+                className="h-full bg-[#00E676] transition-all duration-150"
                 style={{ width: `${progress?.percent ?? 0}%` }}
               />
             </div>
@@ -207,7 +242,7 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
               className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
-              <span>Cancel Export</span>
+              <span>Cancel</span>
             </button>
           </div>
         </div>

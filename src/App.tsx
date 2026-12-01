@@ -10,6 +10,7 @@ import {
   AppScreen,
   AppSettings,
   AspectRatio,
+  ExportResolution,
   MediaAsset,
   VideoProject,
 } from './types/editor';
@@ -43,6 +44,7 @@ import { ExportCompleteScreen } from './components/ExportCompleteScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { ShortcutsScreen } from './components/ShortcutsScreen';
 import { CameraModal } from './components/CameraModal';
+import { NewProjectModal } from './components/NewProjectModal';
 import { CherryLogo } from './components/CherryLogo';
 
 export default function App() {
@@ -57,10 +59,10 @@ export default function App() {
 
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>(SAMPLE_VISUAL_ASSETS);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
   const [exportResult, setExportResult] = useState<ExportResult | null>(null);
   const [desktopExpanded, setDesktopExpanded] = useState(false);
 
-  // Bootstrap media & projects from IndexedDB
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -76,7 +78,6 @@ export default function App() {
       if (savedProjects.length > 0) {
         setProjects(savedProjects);
       } else {
-        // Seed initial starter projects matching the Cherry Editor showcase
         const [p1, p2, p3] = await Promise.all([
           buildTemplateProject('tpl_crimson_anime'),
           buildTemplateProject('tpl_neon_cyber'),
@@ -150,6 +151,61 @@ export default function App() {
     if (settings.autoSave) saveProjectToDB(next);
   }, [historyFuture, activeProject, settings.autoSave]);
 
+  const handleCreateCustomProject = async (cfg: {
+    title: string;
+    aspectRatio: AspectRatio;
+    resolution: ExportResolution;
+    fps: number;
+    backgroundColor: string;
+    customWidth?: number;
+    customHeight?: number;
+  }) => {
+    const starterClip = createClipFromAsset(SAMPLE_VISUAL_ASSETS[0], 0, 'main');
+    const newProj: VideoProject = {
+      id: uid('proj'),
+      title: cfg.title,
+      aspectRatio: cfg.aspectRatio,
+      customWidth: cfg.customWidth,
+      customHeight: cfg.customHeight,
+      backgroundColor: cfg.backgroundColor,
+      resolution: cfg.resolution,
+      fps: cfg.fps,
+      clips: [starterClip],
+      audioClips: [],
+      textLayers: [],
+      stickerLayers: [
+        {
+          id: uid('stk'),
+          kind: 'shape',
+          value: 'circle',
+          shapeType: 'circle',
+          color: '#F5C938',
+          strokeColor: '#FFFFFF',
+          borderWidth: 0,
+          shadowColor: '#000000',
+          shadowBlur: 0,
+          animated: false,
+          animationStyle: 'pulse',
+          startTime: 0,
+          duration: 4,
+          transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+          keyframes: [],
+          blendMode: 'normal',
+          visible: true,
+        },
+      ],
+      drawingLayers: [],
+      effectLayers: [],
+      thumbnailUrl: starterClip.thumbnailUrl,
+      updatedAt: Date.now(),
+    };
+
+    await saveProjectToDB(newProj);
+    setProjects((prev) => [newProj, ...prev]);
+    setNewProjectModalOpen(false);
+    openProjectInEditor(newProj);
+  };
+
   const handleImportSelected = async (
     selected: MediaAsset[],
     aspectRatio: AspectRatio
@@ -164,7 +220,6 @@ export default function App() {
       return c;
     });
 
-    // If user only imported audio, pair it with the hero visual so the timeline is immediately playable
     if (clips.length === 0) {
       clips.push(createClipFromAsset(SAMPLE_VISUAL_ASSETS[0], 0, 'main'));
     }
@@ -175,12 +230,14 @@ export default function App() {
       id: uid('proj'),
       title: `Edit ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
       aspectRatio,
+      backgroundColor: '#000000',
       resolution: settings.defaultResolution,
       fps: settings.defaultFps,
       clips,
       audioClips,
       textLayers: [],
       stickerLayers: [],
+      drawingLayers: [],
       effectLayers: [],
       thumbnailUrl: clips[0].thumbnailUrl || clips[0].src,
       updatedAt: Date.now(),
@@ -259,7 +316,7 @@ export default function App() {
       {screen === 'home' && (
         <HomeScreen
           onNavigate={navigateTo}
-          onStartNewProject={() => navigateTo('import')}
+          onStartNewProject={() => setNewProjectModalOpen(true)}
           onOpenCamera={() => setCameraOpen(true)}
           onApplyAiPreset={handleApplyAiPreset}
           onSelectTemplate={handleSelectTemplate}
@@ -270,7 +327,7 @@ export default function App() {
         <ProjectsScreen
           projects={projects}
           onOpenProject={openProjectInEditor}
-          onNewProject={() => navigateTo('import')}
+          onNewProject={() => setNewProjectModalOpen(true)}
           onRenameProject={handleRenameProject}
           onDuplicateProject={handleDuplicateProject}
           onDeleteProject={handleDeleteProject}
@@ -285,7 +342,7 @@ export default function App() {
         <MeScreen
           projectCount={projects.length}
           onNavigate={navigateTo}
-          onStartEditing={() => navigateTo('import')}
+          onStartEditing={() => setNewProjectModalOpen(true)}
         />
       )}
 
@@ -305,6 +362,9 @@ export default function App() {
           project={activeProject}
           mediaAssets={mediaAssets}
           onChangeProject={handleProjectChange}
+          onAddUserAssets={(created) =>
+            setMediaAssets((prev) => [...created, ...prev])
+          }
           onUndo={handleUndo}
           onRedo={handleRedo}
           canUndo={historyPast.length > 0}
@@ -363,10 +423,9 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#050508] text-white flex flex-col md:flex-row">
-      {/* Desktop Studio Sidebar (hidden on mobile Android viewports so Android UI is 100% pure) */}
+    <div className="min-h-[100dvh] w-full bg-[#080910] text-white flex flex-col md:flex-row">
       {!desktopExpanded && (
-        <aside className="hidden lg:flex w-72 xl:w-80 shrink-0 border-r border-white/8 bg-[#09090F] p-5 flex-col justify-between">
+        <aside className="hidden lg:flex w-72 xl:w-80 shrink-0 border-r border-white/8 bg-[#0E101B] p-5 flex-col justify-between">
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <CherryLogo size="md" showText />
@@ -380,7 +439,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setDesktopExpanded(false)}
-                  className="py-2 px-3 rounded-xl bg-[#FF1744] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="py-2 px-3 rounded-xl bg-[#00E676] text-[#051B0E] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Android UI</span>
@@ -400,6 +459,14 @@ export default function App() {
               <p className="text-xs font-semibold text-slate-400">
                 Quick Launch
               </p>
+              <button
+                type="button"
+                onClick={() => setNewProjectModalOpen(true)}
+                className="w-full py-2.5 px-3.5 rounded-xl bg-[#00E676]/15 hover:bg-[#00E676]/25 border border-[#00E676]/30 text-left text-xs font-semibold text-[#00E676] flex items-center gap-2.5 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Create Project (Custom FPS)</span>
+              </button>
               <button
                 type="button"
                 onClick={() => navigateTo('import')}
@@ -428,7 +495,7 @@ export default function App() {
                     key={tpl.id}
                     type="button"
                     onClick={() => handleSelectTemplate(tpl.id)}
-                    className="w-full p-2 rounded-xl bg-[#12121B] hover:bg-[#191926] border border-white/8 flex items-center gap-2.5 text-left cursor-pointer"
+                    className="w-full p-2 rounded-xl bg-[#161826] hover:bg-[#1E2133] border border-white/8 flex items-center gap-2.5 text-left cursor-pointer"
                   >
                     <img
                       src={tpl.thumbnailUrl}
@@ -452,15 +519,14 @@ export default function App() {
 
           <div className="pt-4 border-t border-white/8 text-[11px] text-slate-400 space-y-1">
             <p className="font-medium text-slate-200 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF2E5B]" />
-              <span>WebGL + FFmpeg.wasm Engine</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#00E676]" />
+              <span>Turbo GPU + FFmpeg.wasm</span>
             </p>
-            <p>Alight Motion curves, keyframing, GLSL shaders & MP4 export.</p>
+            <p>All 38+ GPU effects, Alight Motion curves & fast rendering.</p>
           </div>
         </aside>
       )}
 
-      {/* Main Mobile / Android Viewport Stage */}
       <main className="flex-1 flex flex-col items-center justify-center relative md:p-4 overflow-hidden">
         {desktopExpanded && (
           <button
@@ -468,7 +534,7 @@ export default function App() {
             onClick={() => setDesktopExpanded(false)}
             className="hidden md:flex fixed top-3 right-3 z-50 px-3 py-1.5 rounded-xl bg-[#1A1A26] border border-white/15 text-xs font-medium text-white items-center gap-1.5 shadow-lg cursor-pointer"
           >
-            <Smartphone className="w-3.5 h-3.5 text-[#FF2E5B]" />
+            <Smartphone className="w-3.5 h-3.5 text-[#00E676]" />
             <span>Android Frame</span>
           </button>
         )}
@@ -476,44 +542,43 @@ export default function App() {
         <div
           className={
             desktopExpanded
-              ? 'w-full h-[100dvh] md:h-[calc(100dvh-2rem)] md:rounded-3xl md:border md:border-white/12 bg-[#08080D] flex flex-col overflow-hidden shadow-2xl'
-              : 'w-full h-[100dvh] md:w-[412px] md:h-[844px] md:max-h-[calc(100dvh-2rem)] md:rounded-[38px] md:border-[3px] md:border-[#242432] bg-[#08080D] flex flex-col overflow-hidden md:shadow-[0_24px_80px_rgba(244,31,82,0.14)]'
+              ? 'w-full h-[100dvh] md:h-[calc(100dvh-2rem)] md:rounded-3xl md:border md:border-white/12 bg-[#11131F] flex flex-col overflow-hidden shadow-2xl'
+              : 'w-full h-[100dvh] md:w-[412px] md:h-[844px] md:max-h-[calc(100dvh-2rem)] md:rounded-[38px] md:border-[3px] md:border-[#24273A] bg-[#11131F] flex flex-col overflow-hidden md:shadow-[0_24px_80px_rgba(0,230,118,0.12)]'
           }
         >
           {renderAndroidContent()}
         </div>
       </main>
 
-      {/* Right Desktop Inspector (only on xl screens when in Android UI mode) */}
       {!desktopExpanded && (
-        <aside className="hidden xl:flex w-72 shrink-0 border-l border-white/8 bg-[#09090F] p-5 flex-col justify-between">
+        <aside className="hidden xl:flex w-72 shrink-0 border-l border-white/8 bg-[#0E101B] p-5 flex-col justify-between">
           <div className="space-y-5">
             <div>
               <h2 className="font-display text-sm font-semibold text-white">
-                Pro Engine Capabilities
+                Pro Studio Controls
               </h2>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Every edit previews in real time on a GPU WebGL shader pipeline and renders via FFmpeg.wasm.
+                Real-time WebGL shader pipeline with Turbo GPU Fast Render and FFmpeg.wasm encoding.
               </p>
             </div>
 
             <div className="space-y-2.5 text-xs">
-              <div className="p-3 rounded-2xl bg-[#12121B] border border-white/8 space-y-1">
-                <p className="font-semibold text-white">Alight Motion Curves</p>
+              <div className="p-3 rounded-2xl bg-[#161826] border border-white/8 space-y-1">
+                <p className="font-semibold text-[#00E676]">Effects Browser</p>
                 <p className="text-slate-400 leading-relaxed">
-                  Select any clip, text, or sticker and tap Keyframe or Curve to animate X, Y, Scale, Rotation, Opacity with draggable Bezier easing.
+                  Browse After Effects, Alight Motion, CapCut, Magic Bullet Looks, and Nodevideo GPU shaders with live Intensity, Frequency, and Angle controls.
                 </p>
               </div>
-              <div className="p-3 rounded-2xl bg-[#12121B] border border-white/8 space-y-1">
-                <p className="font-semibold text-white">CapCut Multi-Track</p>
+              <div className="p-3 rounded-2xl bg-[#161826] border border-white/8 space-y-1">
+                <p className="font-semibold text-white">Move & Animate</p>
                 <p className="text-slate-400 leading-relaxed">
-                  Split at playhead (S), trim handles, transition badges between clips, velocity ramps, vector masks & Chroma Key.
+                  Drag the on-canvas bounding box to move, scale, or rotate layers directly, and shape keyframe easing with the interactive Bezier Graph.
                 </p>
               </div>
-              <div className="p-3 rounded-2xl bg-[#12121B] border border-white/8 space-y-1">
-                <p className="font-semibold text-white">GLSL Shaders & Audio</p>
+              <div className="p-3 rounded-2xl bg-[#161826] border border-white/8 space-y-1">
+                <p className="font-semibold text-white">Fast Render</p>
                 <p className="text-slate-400 leading-relaxed">
-                  Glow, Shake, RGB Split, Neon Edge, VHS, Dreamy halation, plus real microphone Voiceover & offline WAV audio muxing.
+                  Hardware GPU Turbo mode renders smoothly with mixed Web Audio, or switch to FFmpeg.wasm for frame-accurate H.264/GIF output.
                 </p>
               </div>
             </div>
@@ -523,6 +588,13 @@ export default function App() {
             Active Project: <span className="text-slate-200 font-medium">{activeProject?.title || 'Home'}</span>
           </div>
         </aside>
+      )}
+
+      {newProjectModalOpen && (
+        <NewProjectModal
+          onClose={() => setNewProjectModalOpen(false)}
+          onCreate={handleCreateCustomProject}
+        />
       )}
 
       {cameraOpen && (
